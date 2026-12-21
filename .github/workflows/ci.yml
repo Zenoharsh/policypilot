@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model to evaluate"
+        type: choice
+        options: [gemini, ollama]
+        default: gemini
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  HF_HOME: ${{ github.workspace }}/.cache/huggingface
+
+jobs:
+  checks:
+    name: ruff + mypy --strict + pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install (CPU-only torch keeps the install small)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - uses: actions/cache@v4
+        with:
+          path: .cache/huggingface
+          key: hf-${{ hashFiles('rag/embeddings.py') }}
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - run: pytest -q
+
+  evals:
+    name: golden evals (${{ inputs.model || 'gemini' }})
+    needs: checks
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MODEL: ${{ inputs.model || 'gemini' }}
+      HR_API_URL: http://127.0.0.1:8001
+      HR_API_TOKEN: ci-${{ github.run_id }}
+      FAILURE_RATE: "0.2"
+      SLOW_RATE: "0.05"
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LLM_RPM: "10"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e .
+      - uses: actions/cache@v4
+        with:
+          path: .cache/huggingface
+          key: hf-${{ hashFiles('rag/embeddings.py') }}
+      - name: Check the LLM is configured
+        id: llm
+        run: |
+          if [ "$MODEL" = "gemini" ] && [ -z "$GEMINI_API_KEY" ]; then
+            echo "::warning::No GEMINI_API_KEY secret: evals skipped. Add it under Settings > Secrets and variables > Actions."
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then exit 1; fi
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Start Ollama
+        if: steps.llm.outputs.ready == 'true' && env.MODEL == 'ollama'
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama pull "${OLLAMA_MODEL:-qwen2.5:3b}"
+      - name: Start the fake HR API (20% of requests fail with 503)
+        if: steps.llm.outputs.ready == 'true'
+        run: |
+          uvicorn hr_api.app:app --host 127.0.0.1 --port 8001 > hr_api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf "$HR_API_URL/health" && exit 0; sleep 1; done
+          cat hr_api.log; exit 1
+      - name: Build the vector index
+        if: steps.llm.outputs.ready == 'true'
+        run: python -m rag.ingest
+      - name: Run evals
+        if: steps.llm.outputs.ready == 'true'
+        run: |
+          python -m evals.run_evals --model "$MODEL" \
+            --report evals/report.md --results evals/results/"$MODEL".jsonl
+      - name: Add the report to the job summary
+        if: always() && steps.llm.outputs.ready == 'true'
+        run: cat evals/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.llm.outputs.ready == 'true'
+        with:
+          name: eval-report-${{ env.MODEL }}
+          path: |
+            evals/report.md
+            evals/results/
+            hr_api.log
