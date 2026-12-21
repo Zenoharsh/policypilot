@@ -1,0 +1,126 @@
+@prefix acme: <https://acme-semi.example/hr#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Small OWL ontology for the leave rules that the agent must get exactly right.
+# Every rule carries the clause ID it comes from (acme:sourceClause), so answers can cite it.
+
+<https://acme-semi.example/hr> a owl:Ontology ;
+    rdfs:label "Acme Semiconductors leave rules" ;
+    owl:versionInfo "2027.1" .
+
+# ---------- Classes ----------
+
+acme:LeaveType a owl:Class ;
+    rdfs:label "Leave type" .
+
+acme:EmployeeGrade a owl:Class ;
+    rdfs:label "Employee grade" .
+
+acme:Office a owl:Class ;
+    rdfs:label "Office" .
+
+# ---------- Properties ----------
+
+acme:maxCarryOver a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "maximum days carried over to next year" ;
+    rdfs:domain acme:LeaveType ;
+    rdfs:range xsd:integer .
+
+acme:annualEntitlementDays a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "days granted per year (or per event for parental leave)" ;
+    rdfs:domain acme:LeaveType ;
+    rdfs:range xsd:decimal .
+
+acme:requiresProbationComplete a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "can only be taken after probation" ;
+    rdfs:domain acme:LeaveType ;
+    rdfs:range xsd:boolean .
+
+acme:encashable a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "can be paid out" ;
+    rdfs:domain acme:LeaveType ;
+    rdfs:range xsd:boolean .
+
+acme:maxEncashAtYearEnd a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "maximum days encashed at year end" ;
+    rdfs:domain acme:LeaveType ;
+    rdfs:range xsd:integer .
+
+acme:appliesToGrade a owl:ObjectProperty ;
+    rdfs:label "applies to grade" ;
+    rdfs:domain acme:LeaveType ;
+    rdfs:range acme:EmployeeGrade .
+
+acme:sourceClause a owl:DatatypeProperty ;
+    rdfs:label "policy clause the rule comes from" ;
+    rdfs:range xsd:string .
+
+acme:gradeLevel a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain acme:EmployeeGrade ;
+    rdfs:range xsd:integer .
+
+acme:noticePeriodDays a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "notice period for confirmed employees, in days" ;
+    rdfs:domain acme:EmployeeGrade ;
+    rdfs:range xsd:integer .
+
+# ---------- Grades ----------
+
+acme:G1 a acme:EmployeeGrade ; rdfs:label "G1" ; acme:gradeLevel 1 ; acme:noticePeriodDays 60 ; acme:sourceClause "EXIT-1.1" .
+acme:G2 a acme:EmployeeGrade ; rdfs:label "G2" ; acme:gradeLevel 2 ; acme:noticePeriodDays 60 ; acme:sourceClause "EXIT-1.1" .
+acme:G3 a acme:EmployeeGrade ; rdfs:label "G3" ; acme:gradeLevel 3 ; acme:noticePeriodDays 60 ; acme:sourceClause "EXIT-1.1" .
+acme:G4 a acme:EmployeeGrade ; rdfs:label "G4" ; acme:gradeLevel 4 ; acme:noticePeriodDays 90 ; acme:sourceClause "EXIT-1.1" .
+acme:G5 a acme:EmployeeGrade ; rdfs:label "G5" ; acme:gradeLevel 5 ; acme:noticePeriodDays 90 ; acme:sourceClause "EXIT-1.1" .
+acme:G6 a acme:EmployeeGrade ; rdfs:label "G6" ; acme:gradeLevel 6 ; acme:noticePeriodDays 90 ; acme:sourceClause "EXIT-1.1" .
+
+# ---------- Offices ----------
+
+acme:Bengaluru a acme:Office ; rdfs:label "Bengaluru" ; acme:sourceClause "HOLIDAY-2.1" .
+acme:Hyderabad a acme:Office ; rdfs:label "Hyderabad" ; acme:sourceClause "HOLIDAY-2.2" .
+acme:Chennai   a acme:Office ; rdfs:label "Chennai"   ; acme:sourceClause "HOLIDAY-2.3" .
+
+# ---------- Leave types ----------
+
+acme:EarnedLeave a acme:LeaveType ;
+    rdfs:label "Earned leave" ;
+    acme:annualEntitlementDays 18.0 ;
+    acme:maxCarryOver 10 ;
+    acme:requiresProbationComplete true ;
+    acme:encashable true ;
+    acme:maxEncashAtYearEnd 5 ;
+    acme:appliesToGrade acme:G1 , acme:G2 , acme:G3 , acme:G4 , acme:G5 , acme:G6 ;
+    acme:sourceClause "LEAVE-2.1" , "LEAVE-2.2" , "LEAVE-3.2" , "LEAVE-4.1" .
+
+acme:SickLeave a acme:LeaveType ;
+    rdfs:label "Sick leave" ;
+    acme:annualEntitlementDays 12.0 ;
+    acme:maxCarryOver 0 ;
+    acme:requiresProbationComplete false ;
+    acme:encashable false ;
+    acme:maxEncashAtYearEnd 0 ;
+    acme:appliesToGrade acme:G1 , acme:G2 , acme:G3 , acme:G4 , acme:G5 , acme:G6 ;
+    acme:sourceClause "LEAVE-2.3" , "LEAVE-3.1" , "LEAVE-4.3" .
+
+acme:CasualLeave a acme:LeaveType ;
+    rdfs:label "Casual leave" ;
+    acme:annualEntitlementDays 6.0 ;
+    acme:maxCarryOver 0 ;
+    acme:requiresProbationComplete false ;
+    acme:encashable false ;
+    acme:maxEncashAtYearEnd 0 ;
+    acme:appliesToGrade acme:G1 , acme:G2 , acme:G3 , acme:G4 , acme:G5 , acme:G6 ;
+    acme:sourceClause "LEAVE-2.4" , "LEAVE-3.1" , "LEAVE-4.3" .
+
+acme:ParentalLeave a acme:LeaveType ;
+    rdfs:label "Parental leave" ;
+    rdfs:comment "Maternity 26 weeks (PARENTAL-1.1), paternity 10 working days (PARENTAL-1.2), adoption 12 weeks (PARENTAL-1.3). Entitlement here is paternity days." ;
+    acme:annualEntitlementDays 10.0 ;
+    acme:maxCarryOver 0 ;
+    acme:requiresProbationComplete false ;
+    acme:encashable false ;
+    acme:maxEncashAtYearEnd 0 ;
+    acme:appliesToGrade acme:G1 , acme:G2 , acme:G3 , acme:G4 , acme:G5 , acme:G6 ;
+    acme:sourceClause "PARENTAL-1.1" , "PARENTAL-1.2" , "PARENTAL-2.1" .
