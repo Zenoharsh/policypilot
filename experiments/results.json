@@ -1,0 +1,50 @@
+[
+  {
+    "chunking": "fixed-500",
+    "embedding": "minilm",
+    "n_chunks": 33,
+    "recall_at_3": 0.95,
+    "mrr_at_3": 0.8333333333333333,
+    "misses": [
+      "LEAVE-3.1: What happens to my unused sick days on 31 December?"
+    ],
+    "index_seconds": 2.03
+  },
+  {
+    "chunking": "by-section",
+    "embedding": "minilm",
+    "n_chunks": 57,
+    "recall_at_3": 0.85,
+    "mrr_at_3": 0.75,
+    "misses": [
+      "LEAVE-2.2: I'm still in my first six months, can I take EL?",
+      "LEAVE-3.1: What happens to my unused sick days on 31 December?",
+      "WFH-1.1: Which days must I be in the office?"
+    ],
+    "index_seconds": 0.42
+  },
+  {
+    "chunking": "fixed-500",
+    "embedding": "bge-small",
+    "n_chunks": 33,
+    "recall_at_3": 0.95,
+    "mrr_at_3": 0.8416666666666666,
+    "misses": [
+      "LEAVE-2.2: I'm still in my first six months, can I take EL?"
+    ],
+    "index_seconds": 0.81
+  },
+  {
+    "chunking": "by-section",
+    "embedding": "bge-small",
+    "n_chunks": 57,
+    "recall_at_3": 0.85,
+    "mrr_at_3": 0.85,
+    "misses": [
+      "LEAVE-2.2: I'm still in my first six months, can I take EL?",
+      "LEAVE-4.1: Can I get paid for earned leave I don't use at the end of the year?",
+      "WFH-1.1: Which days must I be in the office?"
+    ],
+    "index_seconds": 0.89
+  }
+]

@@ -1,0 +1,20 @@
+{"question": "How many days of earned leave do I get in a year?", "clause_id": "LEAVE-2.1"}
+{"question": "I'm still in my first six months, can I take EL?", "clause_id": "LEAVE-2.2"}
+{"question": "Do I need a doctor's note if I'm sick for three days?", "clause_id": "LEAVE-2.3"}
+{"question": "What is the maximum number of casual leave days I can take in a row?", "clause_id": "LEAVE-2.4"}
+{"question": "What happens to my unused sick days on 31 December?", "clause_id": "LEAVE-3.1"}
+{"question": "How much EL rolls over into next year?", "clause_id": "LEAVE-3.2"}
+{"question": "Can I get paid for earned leave I don't use at the end of the year?", "clause_id": "LEAVE-4.1"}
+{"question": "How long is maternity leave?", "clause_id": "PARENTAL-1.1"}
+{"question": "How many days off does a new father get?", "clause_id": "PARENTAL-1.2"}
+{"question": "Which days must I be in the office?", "clause_id": "WFH-1.1"}
+{"question": "I just joined two weeks ago, can I work from home on Friday?", "clause_id": "WFH-2.1"}
+{"question": "Is there an allowance for home internet?", "clause_id": "WFH-3.1"}
+{"question": "Can a G5 fly business class to the US?", "clause_id": "TRAVEL-2.1"}
+{"question": "What's the hotel budget per night in Pune?", "clause_id": "TRAVEL-2.2"}
+{"question": "What is the per diem on an international trip?", "clause_id": "TRAVEL-3.1"}
+{"question": "I forgot to file my travel expenses for two months, will they still be paid?", "clause_id": "TRAVEL-4.1"}
+{"question": "How many optional holidays can I pick?", "clause_id": "HOLIDAY-1.1"}
+{"question": "Do I get a day off if I have to work on Diwali?", "clause_id": "HOLIDAY-3.1"}
+{"question": "How long is the notice period for a G4 engineer?", "clause_id": "EXIT-1.1"}
+{"question": "My laptop was stolen from my car, what do I do?", "clause_id": "IT-2.1"}
