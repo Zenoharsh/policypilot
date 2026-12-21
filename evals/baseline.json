@@ -1,0 +1,9 @@
+{
+  "ollama": {
+    "pass_rate": 0.7333,
+    "passed": 22,
+    "cases": 30,
+    "model_id": "qwen2.5:3b",
+    "updated": "2026-12-21"
+  }
+}
