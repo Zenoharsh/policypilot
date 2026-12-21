@@ -1,0 +1,15 @@
+{
+  "as_of": "2027-06-14",
+  "employees": [
+    {"id": "E1001", "name": "Priya Sharma", "city": "Bengaluru", "grade": "G3", "joined_on": "2021-04-12", "leave_balance": {"earned": 14, "sick": 9, "casual": 4}},
+    {"id": "E1002", "name": "Arjun Reddy", "city": "Hyderabad", "grade": "G4", "joined_on": "2019-08-01", "leave_balance": {"earned": 17.5, "sick": 12, "casual": 6}},
+    {"id": "E1003", "name": "Meena Iyer", "city": "Chennai", "grade": "G2", "joined_on": "2027-02-15", "leave_balance": {"earned": 4.5, "sick": 10, "casual": 5.5}},
+    {"id": "E1004", "name": "Rahul Verma", "city": "Bengaluru", "grade": "G5", "joined_on": "2016-01-18", "leave_balance": {"earned": 16, "sick": 12, "casual": 5}},
+    {"id": "E1005", "name": "Kavya Nair", "city": "Bengaluru", "grade": "G1", "joined_on": "2027-06-01", "leave_balance": {"earned": 0, "sick": 7, "casual": 3.5}},
+    {"id": "E1006", "name": "Sanjay Gupta", "city": "Hyderabad", "grade": "G3", "joined_on": "2022-11-07", "leave_balance": {"earned": 11, "sick": 3, "casual": 2}},
+    {"id": "E1007", "name": "Ananya Das", "city": "Chennai", "grade": "G2", "joined_on": "2023-03-20", "leave_balance": {"earned": 8, "sick": 0, "casual": 1}},
+    {"id": "E1008", "name": "Vikram Singh", "city": "Hyderabad", "grade": "G6", "joined_on": "2012-06-25", "leave_balance": {"earned": 17.5, "sick": 10, "casual": 6}},
+    {"id": "E1009", "name": "Fatima Khan", "city": "Chennai", "grade": "G4", "joined_on": "2020-02-10", "leave_balance": {"earned": 12.5, "sick": 7, "casual": 3}},
+    {"id": "E1010", "name": "Rohan Mehta", "city": "Bengaluru", "grade": "G3", "joined_on": "2027-01-11", "leave_balance": {"earned": 6, "sick": 12, "casual": 4}}
+  ]
+}

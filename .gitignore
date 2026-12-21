@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.chroma/
+.env
+evals/report.md
+evals/results/*.jsonl
+!evals/results/.gitkeep
