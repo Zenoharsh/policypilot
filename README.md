@@ -3,6 +3,7 @@
 > PolicyPilot answers employees' HR questions ("Can I carry over 8 leave days?") with a LangGraph agent. It reads company policy through RAG and checks live data through MCP tools, cites the clause it used, and hands off to a human when unsure. It ships with 30 golden test cases that run in CI on every push to `main` and on every LLM model change.
 
 [![CI](https://github.com/Zenoharsh/policypilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Zenoharsh/policypilot/actions/workflows/ci.yml)
+![Eval pass rate (Gemini)](https://img.shields.io/badge/evals%20gemini--3.5--flash--lite-90.0%25-brightgreen)
 ![Eval pass rate (qwen2.5:3b)](https://img.shields.io/badge/evals%20qwen2.5%3A3b-73.3%25-yellow)
 
 The company, its policies and its employees are fictional ("Acme Semiconductors", offices in Bengaluru, Hyderabad and Chennai).
@@ -57,11 +58,17 @@ All numbers below were measured on this repo; none are estimates.
 | Model | Pass rate | policy | personal balance | holiday | out of scope | tricky | Failures by cause |
 |---|---|---|---|---|---|---|---|
 | Ollama `qwen2.5:3b` (local, CPU) | **22/30 = 73.3%** | 7/12 | 8/8 | 3/4 | 3/3 | 1/3 | agent 8, tool 0, data 0 |
-| Gemini (`gemini-3.5-flash-lite`) | first run in progress | | | | | | |
+| Gemini `gemini-3.5-flash-lite` (in CI) | **27/30 = 90.0%** | 12/12 | 8/8 | 3/4 | 3/3 | 1/3 | agent 3, tool 0, data 0 |
 
-Full report: [evals/reports/ollama.md](evals/reports/ollama.md). The fake HR API ran with `FAILURE_RATE=0.2` during this run; the retries absorbed every 503, so no failure was caused by a tool.
+Full reports: [Gemini](evals/reports/gemini.md), [Ollama](evals/reports/ollama.md). The fake HR API ran with `FAILURE_RATE=0.2` in both runs, and no failure was caused by a tool.
 
-What the triage says about the 8 failures (all **agent**, none data or tool):
+The 3 Gemini failures (all **agent**):
+
+- g28: right answer (no earned leave during probation) but no clause cited.
+- g30: "Can I carry over all of my earned leave balance?" was routed as a general policy question, so the agent never looked up the employee's 11 days. The Ollama run fails the same way, which points at the classifier prompt rather than the model.
+- g21: correct answer (1 November is a holiday in Bengaluru) that did not name the holiday, which the case requires. Arguably the case is too strict; it is left as is rather than loosened to raise the score.
+
+The 8 Ollama failures (also all **agent**):
 
 - 4 policy questions (hotel limit, per diem, stolen laptop, vendor gift) were classified `out_of_scope` by the 3B model and handed off. Retrieval was not the problem: the experiment below finds those clauses in the top 3.
 - 2 routing mistakes between `policy` and `personal_balance`. In g03 the model also misread "more than 2 days" and said no certificate is needed for 3 days; the case only checked for the word "certificate", so it now requires "yes" (a weak check found by reading the failure). g30 also left out the employee's 11-day balance.
