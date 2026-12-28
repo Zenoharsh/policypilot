@@ -54,10 +54,23 @@ class Node(Protocol):
     def __call__(self, state: AgentState) -> Awaitable[AgentState]: ...
 
 
+class LLMCallError(Exception):
+    """The LLM provider failed (quota, outage, bad key), so the model never answered."""
+
+
 async def structured_call(llm: StructuredLLM, schema: type[M], messages: list[Any]) -> M:
-    """Ask the LLM for ``schema``; raises ValueError if the output does not validate."""
+    """Ask the LLM for ``schema``.
+
+    Raises ValueError if the output does not validate and LLMCallError if the provider failed,
+    so callers (and the evals) can tell a wrong model from an unreachable one.
+    """
     runnable = llm.with_structured_output(schema)
-    raw = await runnable.ainvoke(messages)
+    try:
+        raw = await runnable.ainvoke(messages)
+    except ValueError:  # includes LangChain's OutputParserException
+        raise
+    except Exception as exc:
+        raise LLMCallError(f"{type(exc).__name__}: {exc}") from exc
     if isinstance(raw, schema):
         return raw
     if raw is None:
@@ -138,12 +151,15 @@ def make_classify(deps: Deps) -> Node:
             }
         except Exception as exc:  # broken JSON, provider error, ...
             logger.warning("classify: LLM output unusable (%s); using keyword fallback", exc)
-            return {
+            fallback: AgentState = {
                 "intent": keyword_classify(question, employee_id),
                 "city": next((c for c in SUPPORTED_CITIES if c.lower() in question.lower()), None),
                 "year": None,
                 "classify_fallback": True,
             }
+            if isinstance(exc, LLMCallError):
+                fallback["llm_error"] = str(exc)
+            return fallback
 
     return classify
 
@@ -330,12 +346,16 @@ def make_answer(deps: Deps) -> Node:
             draft = await structured_call(deps.llm, DraftAnswer, messages)
         except Exception as exc:
             logger.warning("answer: LLM output unusable (%s)", exc)
-            return {
+            failed: AgentState = {
                 "answer": "",
                 "citations": [],
                 "confidence": 0.0,
                 "handoff_reason": "the model did not return a usable answer",
             }
+            if isinstance(exc, LLMCallError):
+                failed["llm_error"] = str(exc)
+                failed["handoff_reason"] = "the language model was unavailable"
+            return failed
 
         allowed = context_clause_ids(state)
         cited = [c.strip().strip("[]").upper() for c in draft.citations]

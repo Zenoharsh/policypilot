@@ -57,7 +57,7 @@ All numbers below were measured on this repo; none are estimates.
 | Model | Pass rate | policy | personal balance | holiday | out of scope | tricky | Failures by cause |
 |---|---|---|---|---|---|---|---|
 | Ollama `qwen2.5:3b` (local, CPU) | **22/30 = 73.3%** | 7/12 | 8/8 | 3/4 | 3/3 | 1/3 | agent 8, tool 0, data 0 |
-| Gemini (`gemini-flash-latest`) | runs in CI once the `GEMINI_API_KEY` secret is set | | | | | | |
+| Gemini (`gemini-3.5-flash-lite`) | first run in progress | | | | | | |
 
 Full report: [evals/reports/ollama.md](evals/reports/ollama.md). The fake HR API ran with `FAILURE_RATE=0.2` during this run; the retries absorbed every 503, so no failure was caused by a tool.
 
@@ -114,8 +114,8 @@ The fake company lives on **14 June 2027** (`as_of` in `data/employees.json`) so
 
 `.github/workflows/ci.yml`:
 
-- **checks** (every PR and push): `ruff`, `ruff format --check`, `mypy --strict`, `pytest` (97 tests, including an end-to-end MCP-over-stdio test against a live fake HR API).
-- **evals** (push to `main`, or manual run with a `model` input): starts the fake HR API with 20% failures, runs the golden set, uploads `report.md`, writes it to the job summary, and fails if the pass rate drops more than 5 points below `evals/baseline.json`. Add a `GEMINI_API_KEY` repository secret to enable it; accept a new baseline with `python -m evals.run_evals --model gemini --update-baseline` and commit `evals/baseline.json`. The report flags when the model behind a name changed since the baseline.
+- **checks** (every PR and push): `ruff`, `ruff format --check`, `mypy --strict`, `pytest` (102 tests, including an end-to-end MCP-over-stdio test against a live fake HR API).
+- **evals** (push to `main`, or manual run with a `model` input): starts the fake HR API with 20% failures, runs the golden set, uploads `report.md`, writes it to the job summary, and fails if the pass rate drops more than 5 points below `evals/baseline.json`. Add a `GEMINI_API_KEY` repository secret to enable it; accept a new baseline with `python -m evals.run_evals --model gemini --update-baseline` and commit `evals/baseline.json`. The report flags when the model behind a name changed since the baseline. If the LLM provider itself fails (quota, outage), the run stops and is reported as invalid instead of being scored, because a case the model never saw says nothing about the agent.
 
 ## What I'd do next
 

@@ -102,7 +102,7 @@ jobs:
             --report evals/report.md --results evals/results/"$MODEL".jsonl
       - name: Add the report to the job summary
         if: always() && steps.llm.outputs.ready == 'true'
-        run: cat evals/report.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: cat evals/report.md | tee -a "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always() && steps.llm.outputs.ready == 'true'
         with:

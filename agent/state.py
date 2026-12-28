@@ -17,6 +17,7 @@ class AgentState(TypedDict, total=False):
     city: str | None
     year: int | None
     classify_fallback: bool  # True if the LLM output could not be used and keywords decided
+    llm_error: str  # set when the provider itself failed (quota, outage), not the model's output
     # retrieve
     retrieved: list[dict[str, Any]]  # chunks with clause_id
     rules: dict[str, Any]  # facts from the ontology

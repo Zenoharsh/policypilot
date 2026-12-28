@@ -232,6 +232,19 @@ async def test_unusable_answer_hands_off() -> None:
     assert state["handoff_reason"] == "the model did not return a usable answer"
 
 
+async def test_provider_outage_is_recorded_and_hands_off() -> None:
+    down = ConnectionError("503 from provider")
+    state, _ = await run(FakeLLM(down, down), "How many earned leave days can I carry over?")
+    assert "503 from provider" in state["llm_error"]
+    assert state["handoff"] is True
+    assert state["handoff_reason"] == "the language model was unavailable"
+
+
+async def test_bad_model_output_is_not_a_provider_error() -> None:
+    state, _ = await run(FakeLLM(ValueError("not json"), ValueError("not json")), "Carry over?")
+    assert "llm_error" not in state
+
+
 async def test_dict_structured_output_is_validated() -> None:
     llm = FakeLLM(
         {"intent": "policy"},

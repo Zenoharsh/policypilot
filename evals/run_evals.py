@@ -11,6 +11,9 @@ failure gets a likely cause:
 * data  - a clause the answer must cite was not in the retrieved chunks or ontology rules
 * agent - the right data was there, but the routing or the answer was wrong
 
+If the LLM provider itself fails (quota, outage) and retries do not help, the run stops and is
+reported as INVALID (exit 2): a case the model never saw says nothing about the agent.
+
 The run fails (exit 1) when the pass rate drops more than ``--max-drop`` points below the
 baseline for that model in ``evals/baseline.json``.
 """
@@ -37,7 +40,8 @@ GOLDEN = HERE / "golden.jsonl"
 BASELINE = HERE / "baseline.json"
 REPORT = HERE / "report.md"
 
-Cause = Literal["tool", "data", "agent"]
+Cause = Literal["tool", "data", "agent", "provider"]
+PROVIDER_RETRY_WAITS_S = (30.0, 60.0)
 EXPECTED_CASE_KEYS = {
     "id",
     "question",
@@ -181,9 +185,15 @@ async def run_case(app: Any, case: GoldenCase) -> CaseResult:
         state = {}
     seconds = time.perf_counter() - t0
     checks, problems = score(case, state)
+    llm_error = state.get("llm_error")
+    if llm_error:
+        problems = [f"LLM provider failed: {llm_error[:300]}"]
     if error:
         problems.insert(0, f"agent crashed: {error}")
-    passed = all(checks.values()) and error is None
+    passed = all(checks.values()) and error is None and not llm_error
+    cause: Cause | None = None
+    if not passed:
+        cause = "provider" if llm_error else "agent" if error else triage(case, state, checks)
     return CaseResult(
         id=case.id,
         category=case.category,
@@ -191,7 +201,7 @@ async def run_case(app: Any, case: GoldenCase) -> CaseResult:
         passed=passed,
         checks=checks,
         problems=problems,
-        cause=None if passed else ("agent" if error else triage(case, state, checks)),
+        cause=cause,
         intent=state.get("intent"),
         answer=state.get("answer", ""),
         citations=list(state.get("citations") or []),
@@ -205,14 +215,31 @@ async def run_case(app: Any, case: GoldenCase) -> CaseResult:
     )
 
 
-async def run_all(app: Any, cases: list[GoldenCase]) -> list[CaseResult]:
+async def run_all(
+    app: Any, cases: list[GoldenCase], retry_waits: tuple[float, ...] = PROVIDER_RETRY_WAITS_S
+) -> list[CaseResult]:
+    """Run cases in order. Stops early if the LLM provider stays down after retries."""
     results = []
     for case in cases:
         result = await run_case(app, case)
+        for wait in retry_waits:
+            if result.cause != "provider":
+                break
+            print(f"  {case.id} LLM provider failed; retrying in {wait:.0f}s", flush=True)
+            await asyncio.sleep(wait)
+            result = await run_case(app, case)
         mark = "PASS" if result.passed else f"FAIL ({result.cause})"
         print(f"  {case.id} {mark:<13} {result.seconds:>6.1f}s  {case.question}", flush=True)
         results.append(result)
+        if result.cause == "provider":
+            print(f"  stopping: {result.problems[0]}", flush=True)
+            break
     return results
+
+
+def provider_failure(results: list[CaseResult]) -> str | None:
+    """The provider error that makes this run invalid, if there was one."""
+    return next((r.problems[0] for r in results if r.cause == "provider"), None)
 
 
 # ---------------------------------------------------------------- baseline + report
@@ -267,7 +294,13 @@ def write_report(
         f"# Eval report: {model} ({model_id})",
         "",
         f"- Run at: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}",
-        f"- Pass rate: **{passed}/{total} = {passed / total:.1%}**" if total else "- No cases",
+        (
+            "- Pass rate: **not measured (invalid run)**"
+            if provider_failure(results)
+            else f"- Pass rate: **{passed}/{total} = {passed / total:.1%}**"
+            if total
+            else "- No cases"
+        ),
         f"- {verdict}",
     ]
     if baseline_entry and baseline_entry.get("model_id") not in (None, model_id):
@@ -365,7 +398,10 @@ def main(argv: list[str] | None = None) -> int:
     pass_rate = sum(r.passed for r in results) / len(results) if results else 0.0
     baseline = load_baseline(args.baseline)
     ok, verdict = regression_check(args.model, pass_rate, baseline, args.max_drop)
-    if args.only:
+    invalid = provider_failure(results)
+    if invalid:
+        ok, verdict = False, f"INVALID RUN at case {len(results)} of {len(cases)}: {invalid}"
+    elif args.only:
         ok, verdict = True, "Partial run (--only): baseline not checked."
     write_report(
         args.report, args.model, model_id(args.model), results, verdict, baseline.get(args.model)
@@ -378,10 +414,13 @@ def main(argv: list[str] | None = None) -> int:
 
     print_table(results)
     causes = Counter(r.cause for r in results if not r.passed)
-    print(f"\nPass rate: {pass_rate:.1%}  failures by cause: {dict(causes) or 'none'}")
+    if not invalid:
+        print(f"\nPass rate: {pass_rate:.1%}  failures by cause: {dict(causes) or 'none'}")
     print(verdict)
     print(f"Report written to {args.report}")
 
+    if invalid:
+        return 2
     if args.update_baseline and not args.only:
         baseline[args.model] = {
             "pass_rate": round(pass_rate, 4),

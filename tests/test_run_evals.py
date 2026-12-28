@@ -12,6 +12,7 @@ from evals.run_evals import (
     GoldenCase,
     contains,
     load_golden,
+    provider_failure,
     regression_check,
     run_all,
     score,
@@ -190,3 +191,47 @@ async def test_run_all_and_report(tmp_path: Path) -> None:
     assert "1/3 = 33.3%" in text
     assert "Model changed since baseline: gemini-old -> gemini-x" in text
     assert "| agent | 2 |" in text
+
+
+async def test_provider_failure_stops_and_invalidates_the_run(tmp_path: Path) -> None:
+    # The keyword fallback can still produce a "correct" state; it must not count as a pass.
+    down: AgentState = {**GOOD, "llm_error": "GoogleRateLimitError: 429 quota"}
+    app = FakeApp({"q1": GOOD, "q2": down, "q3": GOOD})
+    cases = [case(id=i, question=q) for i, q in (("a", "q1"), ("b", "q2"), ("c", "q3"))]
+    results = await run_all(app, cases, retry_waits=(0.0,))
+    assert [(r.id, r.passed, r.cause) for r in results] == [
+        ("a", True, None),
+        ("b", False, "provider"),
+    ]
+    assert "429 quota" in (provider_failure(results) or "")
+    text = write_report(tmp_path / "r.md", "gemini", "m", results, "INVALID RUN", None)
+    assert "not measured (invalid run)" in text and "50.0%" not in text
+
+
+async def test_transient_provider_failure_is_retried() -> None:
+    class Flaky:
+        calls = 0
+
+        async def ainvoke(self, inp: dict[str, Any]) -> AgentState:
+            self.calls += 1
+            return {**GOOD, "llm_error": "503"} if self.calls == 1 else GOOD
+
+    results = await run_all(Flaky(), [case()], retry_waits=(0.0,))
+    assert results[0].passed and provider_failure(results) is None
+
+
+def test_invalid_run_exits_2_and_keeps_the_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from evals import run_evals
+
+    async def fake_evaluate(model: str, cases: list[GoldenCase]) -> Any:
+        app = FakeApp({cases[0].question: {**GOOD, "llm_error": "429"}})
+        return await run_all(app, cases[:1], retry_waits=())
+
+    monkeypatch.setattr(run_evals, "evaluate", fake_evaluate)
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text("{}")
+    argv = ["--model", "gemini", "--baseline", str(baseline), "--update-baseline"]
+    assert run_evals.main([*argv, "--report", str(tmp_path / "r.md")]) == 2
+    assert baseline.read_text() == "{}"

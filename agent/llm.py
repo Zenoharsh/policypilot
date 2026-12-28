@@ -18,7 +18,7 @@ def model_id(name: str) -> str:
     if name == "ollama":
         return env("OLLAMA_MODEL", "qwen2.5:3b")
     if name == "gemini":
-        return env("GEMINI_MODEL", "gemini-flash-latest")
+        return env("GEMINI_MODEL", "gemini-3.5-flash-lite")
     raise ValueError(f"unknown model {name!r}; choose from {MODEL_NAMES}")
 
 
